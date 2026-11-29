@@ -7,7 +7,7 @@ import {
   User,
   UserRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import "../assets/css/newnav.css";
 import CartSidebar from "../components/CartSidebar";
@@ -22,6 +22,9 @@ const NewNavBar: React.FC = () => {
   const navigate = useNavigate();
   const [isMobile, setIsMobile] = useState<boolean>(false);
   const [isNavExpanded, setIsNavExpanded] = useState<boolean>(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLLIElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
 
   const closeMobileNav = () => {
     if (isMobile) {
@@ -45,6 +48,34 @@ const NewNavBar: React.FC = () => {
       window.removeEventListener("resize", handleResize);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !accountMenuRef.current?.contains(event.target)
+      ) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsAccountMenuOpen(false);
+        accountButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isAccountMenuOpen]);
 
   return (
     <>
@@ -156,14 +187,20 @@ const NewNavBar: React.FC = () => {
                 }`}
               >
                 {isLoggedIn ? (
-                  <li className="nav-item dropdown me-2">
+                  <li
+                    className={`nav-item dropdown me-2${isAccountMenuOpen ? " show" : ""}`}
+                    ref={accountMenuRef}
+                  >
                     <button
                       type="button"
                       className="nav-link btn btn-link p-0"
                       id="accountDropdown"
-                      data-bs-toggle="dropdown"
-                      aria-expanded="false"
+                      ref={accountButtonRef}
+                      aria-expanded={isAccountMenuOpen}
                       aria-label="Open account menu"
+                      onClick={() =>
+                        setIsAccountMenuOpen((isOpen) => !isOpen)
+                      }
                     >
                       <div className="d-flex align-items-center gap-2">
                         <User />
@@ -174,7 +211,7 @@ const NewNavBar: React.FC = () => {
                       </div>
                     </button>
                     <ul
-                      className="dropdown-menu dropdown-menu-end account-dropdown-menu"
+                      className={`dropdown-menu dropdown-menu-end account-dropdown-menu${isAccountMenuOpen ? " show" : ""}`}
                       aria-labelledby="accountDropdown"
                     >
                       <li>
@@ -183,7 +220,10 @@ const NewNavBar: React.FC = () => {
                             `dropdown-item d-flex align-items-center gap-2${isActive ? " active" : ""}`
                           }
                           to="/portal/profile"
-                          onClick={closeMobileNav}
+                          onClick={() => {
+                            setIsAccountMenuOpen(false);
+                            closeMobileNav();
+                          }}
                         >
                           <UserRound size={16} aria-hidden="true" />
                           Profile
@@ -195,7 +235,10 @@ const NewNavBar: React.FC = () => {
                             `dropdown-item d-flex align-items-center gap-2${isActive ? " active" : ""}`
                           }
                           to="/portal/orders"
-                          onClick={closeMobileNav}
+                          onClick={() => {
+                            setIsAccountMenuOpen(false);
+                            closeMobileNav();
+                          }}
                         >
                           <ClipboardList size={16} aria-hidden="true" />
                           Orders
@@ -207,7 +250,10 @@ const NewNavBar: React.FC = () => {
                             `dropdown-item d-flex align-items-center gap-2${isActive ? " active" : ""}`
                           }
                           to="/profile/vouchers"
-                          onClick={closeMobileNav}
+                          onClick={() => {
+                            setIsAccountMenuOpen(false);
+                            closeMobileNav();
+                          }}
                         >
                           <Ticket size={16} aria-hidden="true" />
                           Vouchers
@@ -218,6 +264,7 @@ const NewNavBar: React.FC = () => {
                           type="button"
                           className="dropdown-item d-flex align-items-center gap-2"
                           onClick={() => {
+                            setIsAccountMenuOpen(false);
                             logoutUser(authUser);
                             closeMobileNav();
                             navigate("/");

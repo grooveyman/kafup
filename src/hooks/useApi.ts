@@ -7,6 +7,7 @@ async function fetcher<T>(url: string, options?: RequestInit): Promise<T> {
     console.log(`${BASE_URL}${url.split("?")[0]}`);
   const res = await fetch(`${BASE_URL}${url}`, {
     ...options,
+    credentials: "include"
   });
 
   if (!res.ok) {

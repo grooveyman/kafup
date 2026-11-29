@@ -12,20 +12,259 @@ import {
 import { Link, useParams } from "react-router-dom";
 import heroImage from "../../assets/images/hero2.jpg";
 import kaftanImage from "../../assets/images/kaftan.jpg";
-import { recentOrders } from "./orderData";
+import { useApiQuery } from "../../hooks/useApi";
+import OrderDetailsSkeleton from "./OrderDetailsSkeleton";
 import "./OrderDetails.css";
+
+type OrderRecord = Record<string, unknown>;
+
+type OrderDetailsData = {
+  id: string;
+  date: string;
+  status: string;
+  total: string;
+  items: number;
+  itemRecords: unknown[];
+};
+
+const isRecord = (value: unknown): value is OrderRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const getValue = (record: OrderRecord, keys: string[]): unknown => {
+  for (const key of keys) {
+    if (record[key] !== undefined && record[key] !== null) {
+      return record[key];
+    }
+  }
+
+  const normalizedKeys = keys.map((key) => key.toLowerCase());
+  for (const [key, value] of Object.entries(record)) {
+    if (
+      value !== undefined &&
+      value !== null &&
+      normalizedKeys.includes(key.toLowerCase())
+    ) {
+      return value;
+    }
+  }
+
+  return undefined;
+};
+
+const getText = (value: unknown): string => {
+  if (typeof value === "string" || typeof value === "number") {
+    return String(value).trim();
+  }
+  return "";
+};
+
+const normalizeStatus = (value: unknown): string => {
+  switch (getText(value).toLowerCase()) {
+    case "0":
+    case "pending":
+      return "Pending";
+    case "1":
+    case "delivered":
+    case "complete":
+    case "completed":
+    case "fulfilled":
+      return "Delivered";
+    case "2":
+    case "processing":
+      return "Processing";
+    case "3":
+    case "shipped":
+      return "Shipped";
+    case "-1":
+    case "cancelled":
+    case "canceled":
+      return "Cancelled";
+    default:
+      return getText(value) || "Unknown";
+  }
+};
+
+const formatDate = (value: unknown): string => {
+  const dateText = getText(value);
+  if (!dateText) return "—";
+  const date = new Date(dateText);
+  return Number.isNaN(date.getTime())
+    ? dateText
+    : new Intl.DateTimeFormat("en-GH", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }).format(date);
+};
+
+const formatTotal = (value: unknown): string => {
+  if (typeof value === "string" && /GHS\s/i.test(value)) {
+    return value.trim();
+  }
+
+  const text = getText(value).replace(/,/g, "");
+  const numericMatch = text.match(/-?\d+(?:\.\d+)?/);
+  const numericTotal = numericMatch ? Number(numericMatch[0]) : NaN;
+
+  return Number.isFinite(numericTotal)
+    ? `GHS ${numericTotal.toLocaleString("en-GH", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`
+    : text || "—";
+};
+
+const getOrderRecord = (response: unknown): OrderRecord => {
+  if (isRecord(response)) {
+    for (const key of ["order", "data", "result"]) {
+      const nested = response[key];
+      if (isRecord(nested)) return nested;
+      if (Array.isArray(nested) && isRecord(nested[0])) return nested[0];
+    }
+    return response;
+  }
+  if (Array.isArray(response) && isRecord(response[0])) {
+    return response[0];
+  }
+  throw new Error("The order response has an unexpected format.");
+};
+
+const getNumericValue = (record: OrderRecord, keys: string[]): number | null => {
+  const value = getValue(record, keys);
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.replace(/[^0-9.-]/g, ""));
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+};
+
+const getOrderTotal = (record: OrderRecord, itemRecords: unknown[]): unknown => {
+  const directTotal = getValue(record, [
+    "total",
+    "totalamount",
+    "totalAmount",
+    "total_amount",
+    "totalPrice",
+    "total_price",
+    "grandTotal",
+    "grand_total",
+    "orderTotal",
+    "order_total",
+    "subtotal",
+    "sub_total",
+    "amount",
+    "cost",
+  ]);
+  if (directTotal !== undefined && directTotal !== null) return directTotal;
+
+  for (const key of ["cart", "orderCart", "order_cart", "summary", "payment"]) {
+    const nested = record[key];
+    if (isRecord(nested)) {
+      const nestedTotal = getValue(nested, [
+        "total",
+        "totalAmount",
+        "total_amount",
+        "grandTotal",
+        "grand_total",
+        "subtotal",
+        "sub_total",
+        "amount",
+      ]);
+      if (nestedTotal !== undefined && nestedTotal !== null) return nestedTotal;
+    }
+  }
+
+  const itemTotal = itemRecords.reduce<number>((sum, item) => {
+    if (!isRecord(item)) return sum;
+    const explicitTotal = getNumericValue(item, [
+      "total",
+      "lineTotal",
+      "line_total",
+      "amount",
+      "subtotal",
+      "sub_total",
+    ]);
+    if (explicitTotal !== null) return sum + explicitTotal;
+
+    const price = getNumericValue(item, ["price", "unitPrice", "unit_price", "cost"]);
+    const quantity = getNumericValue(item, ["quantity", "qty", "count"]) ?? 1;
+    return price === null ? sum : sum + price * quantity;
+  }, 0);
+
+  return itemTotal > 0 ? itemTotal : undefined;
+};
 
 const OrderDetails: React.FC = () => {
   const { orderId } = useParams();
-  const order = recentOrders.find((item) => item.id.slice(1) === orderId);
+  const orderQuery = useApiQuery<unknown>(
+    ["customer-order", orderId ?? ""],
+    `/orders/get-order/${encodeURIComponent(orderId ?? "")}`,
+  );
 
-  if (!order) {
+  let order: OrderDetailsData | null = null;
+  let responseError = "";
+
+  if (orderQuery.data !== undefined) {
+    try {
+      const record = getOrderRecord(orderQuery.data);
+      const id = getText(
+        getValue(record, ["id", "_id", "orderId", "order_id", "orderNumber", "order_number"]),
+      );
+      if (!id) throw new Error("The order response does not contain an order ID.");
+
+      const itemValue = getValue(record, [
+        "items",
+        "orderItems",
+        "order_items",
+        "itemCount",
+        "item_count",
+        "itemsCount",
+        "items_count",
+        "products",
+      ]);
+      const itemRecords = Array.isArray(itemValue) ? itemValue : [];
+      const itemCount = itemRecords.length ||
+        getNumericValue(record, [
+          "quantity",
+          "qty",
+          "itemCount",
+          "item_count",
+          "itemsCount",
+          "items_count",
+        ]) ||
+        (typeof itemValue === "number" && Number.isFinite(itemValue) ? itemValue : 0);
+
+      order = {
+        id: id.startsWith("#") ? id : `#${id}`,
+        date: formatDate(
+          getValue(record, ["date", "orderDate", "order_date", "createdAt", "created_at"]),
+        ),
+        status: normalizeStatus(
+          getValue(record, ["status", "orderStatus", "order_status"]),
+        ),
+        total: formatTotal(getOrderTotal(record, itemRecords)),
+        items: itemCount,
+        itemRecords,
+      };
+    } catch (error) {
+      responseError =
+        error instanceof Error ? error.message : "Unable to read the order response.";
+    }
+  }
+
+  if (!orderId || orderQuery.isLoading) {
+    return <OrderDetailsSkeleton />;
+  }
+
+  if (orderQuery.isError || responseError) {
     return (
       <main className="container portal-order-page py-4">
         <div className="row justify-content-center">
           <div className="col-12 col-md-8 col-lg-6">
             <div className="alert alert-warning" role="alert">
-              This order could not be found.
+              Unable to load this order:{" "}
+              {orderQuery.isError ? orderQuery.error.message : responseError}
             </div>
             <Link to="/portal/orders" className="btn btn-outline-dark">
               <ArrowLeft size={16} className="me-2" />
@@ -37,7 +276,11 @@ const OrderDetails: React.FC = () => {
     );
   }
 
-  const isComplete = order.status === "Completed";
+  if (!order) {
+    return null;
+  }
+
+  const isComplete = order.status === "Delivered";
   const items = Array.from({ length: order.items }, (_, index) => index + 1);
   const orderImages = [heroImage, kaftanImage];
 
@@ -73,7 +316,7 @@ const OrderDetails: React.FC = () => {
             }`}
           >
             {isComplete ? <Check size={14} /> : <Clock3 size={14} />}
-            {isComplete ? "Completed" : "Pending"}
+            {order.status}
           </span>
         </header>
 
@@ -225,7 +468,7 @@ const OrderDetails: React.FC = () => {
             <p>Summary of your purchase.</p>
           </div>
           <span className={`portal-payment-status ${isComplete ? "is-complete" : "is-pending"}`}>
-            {isComplete ? "Completed" : "Pending"}
+            {order.status}
           </span>
         </header>
         <div className="portal-summary-lines">

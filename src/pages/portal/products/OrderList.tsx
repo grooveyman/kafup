@@ -19,6 +19,7 @@ type OrderRecord = Record<string, unknown>;
 
 type OrderRow = {
   id: string;
+  tck_no: string;
   date: string;
   items: number | null;
   status: string;
@@ -29,6 +30,14 @@ type OrdersPage = {
   orders: OrderRow[];
   total: number | null;
 };
+
+const ORDER_STATUS = {
+  PENDING: "0",
+  DELIVERED: "1",
+  PROCESSING: "2",
+  SHIPPED: "3",
+  CANCELLED: "-1",
+} as const;
 
 const pageSize = 8;
 
@@ -121,6 +130,34 @@ const formatTotal = (value: unknown): string => {
     : text;
 };
 
+const normalizeStatus = (value: unknown): string => {
+  const status = getText(value).toLowerCase();
+
+  switch (status) {
+    case ORDER_STATUS.PENDING:
+    case "pending":
+      return "Pending";
+    case ORDER_STATUS.DELIVERED:
+    case "delivered":
+    case "complete":
+    case "completed":
+    case "fulfilled":
+      return "Delivered";
+    case ORDER_STATUS.PROCESSING:
+    case "processing":
+      return "Processing";
+    case ORDER_STATUS.SHIPPED:
+    case "shipped":
+      return "Shipped";
+    case ORDER_STATUS.CANCELLED:
+    case "cancelled":
+    case "canceled":
+      return "Cancelled";
+    default:
+      return getText(value) || "Unknown";
+  }
+};
+
 const toOrderRow = (value: unknown): OrderRow => {
   if (!isRecord(value)) {
     throw new Error("The orders response contains an invalid order.");
@@ -158,11 +195,14 @@ const toOrderRow = (value: unknown): OrderRow => {
 
   return {
     id: id.startsWith("#") ? id : `#${id}`,
+    tck_no: getText(getValue(value, ["tck_no", "ticketNumber", "ticket_number"])) || "—",
     date: formatDate(
       getValue(value, ["date", "orderDate", "order_date", "createdAt", "created_at"]),
     ),
     items,
-    status: getText(getValue(value, ["status", "orderStatus", "order_status"])) || "Unknown",
+    status: normalizeStatus(
+      getValue(value, ["status", "orderStatus", "order_status"]),
+    ),
     total: formatTotal(
       getValue(value, [
         "total",
@@ -179,9 +219,10 @@ const toOrderRow = (value: unknown): OrderRow => {
 };
 
 const isCompleted = (status: string): boolean =>
-  ["complete", "completed", "delivered", "fulfilled"].includes(
-    status.trim().toLowerCase(),
-  );
+  status.trim().toLowerCase() === "delivered";
+
+const isPending = (status: string): boolean =>
+  status.trim().toLowerCase() === "pending";
 
 const OrderList: React.FC = () => {
   const [filter, setFilter] = useState<OrderFilter>("all");
@@ -208,14 +249,14 @@ const OrderList: React.FC = () => {
 
   const orders = ordersPage?.orders ?? [];
   const pendingCount = orders.filter(
-    (order) => order.status.toLowerCase() === "pending",
+    (order) => isPending(order.status),
   ).length;
   const completedCount = orders.filter((order) => isCompleted(order.status)).length;
   const searchText = search.trim().toLowerCase();
   const filteredOrders = orders.filter((order) => {
     const matchesStatus =
       filter === "all" ||
-      (filter === "pending" && order.status.toLowerCase() === "pending") ||
+      (filter === "pending" && isPending(order.status)) ||
       (filter === "completed" && isCompleted(order.status));
     const matchesSearch = [
       order.id,
@@ -389,7 +430,7 @@ const OrderList: React.FC = () => {
               className="portal-order-list-table mb-0"
               renderRow={(order) => (
                 <tr key={order.id}>
-                  <th scope="row">{order.id}</th>
+                  <th scope="row">{order.tck_no}</th>
                   <td>{order.date}</td>
                   <td>{order.items ?? "—"}</td>
                   <td>
