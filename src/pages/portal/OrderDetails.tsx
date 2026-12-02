@@ -20,6 +20,7 @@ type OrderRecord = Record<string, unknown>;
 
 type OrderDetailsData = {
   id: string;
+  trck_no: string;
   date: string;
   status: string;
   total: string;
@@ -235,8 +236,10 @@ const OrderDetails: React.FC = () => {
         ]) ||
         (typeof itemValue === "number" && Number.isFinite(itemValue) ? itemValue : 0);
 
+      const displayOrderId = id.startsWith("#") ? id : `#${id}`;
       order = {
-        id: id.startsWith("#") ? id : `#${id}`,
+        id: displayOrderId,
+        trck_no: displayOrderId,
         date: formatDate(
           getValue(record, ["date", "orderDate", "order_date", "createdAt", "created_at"]),
         ),
@@ -307,8 +310,8 @@ const OrderDetails: React.FC = () => {
       <section className="portal-detail-panel mb-4" aria-labelledby="order-id">
         <header className="portal-detail-header d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>
-            <span className="portal-detail-eyebrow">Order ID</span>
-            <h2 id="order-id" className="portal-detail-order-id mb-0">{order.id}</h2>
+            <span className="portal-detail-eyebrow">Tracking No</span>
+            <h2 id="order-id" className="portal-detail-order-id mb-0">{order.trck_no}</h2>
           </div>
           <span
             className={`portal-detail-status ${
@@ -422,11 +425,7 @@ const OrderDetails: React.FC = () => {
               </div>
               <div>
                 <span>Tracking</span>
-                <strong>
-                  {isComplete
-                    ? "Tracking details were not provided"
-                    : "Tracking will be available after dispatch"}
-                </strong>
+                <strong>{order.trck_no}</strong>
               </div>
             </div>
           </section>
