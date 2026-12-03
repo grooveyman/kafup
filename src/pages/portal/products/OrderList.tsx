@@ -93,9 +93,10 @@ const getOrderList = (response: unknown): OrdersPage => {
     if (!isRecord(value)) break;
 
     total ??= readTotal(value);
-    const nestedKey = ["orders", "results", "data"].find((key) => key in value);
+    const record = value;
+    const nestedKey = ["orders", "results", "data"].find((key) => key in record);
     if (!nestedKey) break;
-    value = value[nestedKey];
+    value = record[nestedKey];
   }
 
   throw new Error("The orders response has an unexpected format.");
