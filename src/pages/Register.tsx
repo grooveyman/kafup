@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Mail } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApiMutation, useApiQuery } from "../hooks/useApi";
 import { useLoginModal } from "../context/LoginModalContext";
+import { regions } from "../constants/regions";
 import "./Register.css";
 
 type CustomerDetails = {
@@ -92,25 +93,6 @@ const getCustomerDetails = (response: unknown): CustomerDetails | null => {
 
   return Object.values(details).some(Boolean) ? details : null;
 };
-
-const regions = [
-  "Ahafo",
-  "Ashanti",
-  "Bono",
-  "Bono East",
-  "Central",
-  "Eastern",
-  "Greater Accra",
-  "North East",
-  "Northern",
-  "Oti",
-  "Savannah",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Western",
-  "Western North",
-];
 
 const Register: React.FC = () => {
   const [step, setStep] = useState<RegistrationStep>("email");

@@ -84,15 +84,18 @@ const getOrderList = (response: unknown): OrdersPage => {
   let total: number | null = null;
 
   for (let depth = 0; depth < 4; depth += 1) {
+    if (value === null) {
+      return { orders: [], total };
+    }
     if (Array.isArray(value)) {
       return { orders: value.map(toOrderRow), total };
     }
     if (!isRecord(value)) break;
 
     total ??= readTotal(value);
-    const nested = getValue(value, ["orders", "results", "data"]);
-    if (nested === undefined) break;
-    value = nested;
+    const nestedKey = ["orders", "results", "data"].find((key) => key in value);
+    if (!nestedKey) break;
+    value = value[nestedKey];
   }
 
   throw new Error("The orders response has an unexpected format.");

@@ -8,33 +8,67 @@ import {
   ShoppingBag,
   UserRound,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import { useApiMutation } from "../../hooks/useApi";
+import { useApiMutation, useApiQuery } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useLoginModal } from "../../context/LoginModalContext";
+import { regions } from "../../constants/regions";
 import "./OrderDetails.css";
 import "./Profile.css";
 
 type ProfileDetails = {
-  name: string;
+  fullname: string;
   email: string;
   city: string;
   residentialAddress: string;
   region: string;
 };
 
+type ProfileDetailsResponse = {
+  fullname?: string | null;
+  email?: string | null;
+  city?: string | null;
+  delivery_address?: string | null;
+  region?: string | null;
+};
+
 const Profile: React.FC = () => {
   const { authUser } = useLoginModal();
   const { customerId } = useAuth();
+
+  const { data } = useApiQuery<ProfileDetailsResponse>(
+    ["profile", authUser],
+    `/customer/get-details?customerId=${encodeURIComponent(authUser)}`,
+  );
+
   const [profile, setProfile] = useState<ProfileDetails>(() => ({
-    name: authUser.includes("@") ? "" : authUser,
+    fullname: authUser.includes("@") ? "" : authUser,
     email: authUser.includes("@") ? authUser : "",
     city: "",
     residentialAddress: "",
     region: "",
   }));
+
+  useEffect(() => {
+    if (!data) return;
+
+    const normalizedRegion =
+      typeof data.region === "string" ? data.region.trim().toLowerCase() : "";
+
+    setProfile({
+      fullname: typeof data.fullname === "string" ? data.fullname : "",
+      email: typeof data.email === "string" ? data.email : "",
+      city: typeof data.city === "string" ? data.city : "",
+      residentialAddress:
+        typeof data.delivery_address === "string"
+          ? data.delivery_address
+          : "",
+      region: regions.find((region) => region.toLowerCase() === normalizedRegion) ?? "",
+    });
+  }, [data]);
+
   const updateProfile = useApiMutation<{ message?: string } | null>(
     customerId ? `/customer/${encodeURIComponent(customerId)}` : "/customer",
     "PATCH",
@@ -47,7 +81,7 @@ const Profile: React.FC = () => {
       },
     },
   );
-  const accountName = profile.name.trim() || authUser || "Kafup customer";
+  const accountName = (profile.fullname ?? "").trim() || authUser || "Kafup customer";
   const initials = accountName.trim().slice(0, 2).toUpperCase() || "K";
 
   const updateField = (field: keyof ProfileDetails, value: string) => {
@@ -60,8 +94,16 @@ const Profile: React.FC = () => {
       toast.error("Your account ID is not available yet.");
       return;
     }
-    updateProfile.mutate(profile);
+    updateProfile.mutate({
+      fullname: profile.fullname,
+      email: profile.email,
+      city: profile.city,
+      delivery_address: profile.residentialAddress,
+      region: profile.region,
+    });
   };
+
+
 
   return (
     <main className="container portal-order-page portal-profile-page py-4 py-lg-5">
@@ -113,8 +155,8 @@ const Profile: React.FC = () => {
                 className="form-control"
                 autoComplete="name"
                 required
-                value={profile.name}
-                onChange={(event) => updateField("name", event.target.value)}
+                value={profile.fullname}
+                onChange={(event) => updateField("fullname", event.target.value)}
               />
             </div>
             <div className="portal-profile-form-field">
@@ -152,14 +194,20 @@ const Profile: React.FC = () => {
             </div>
             <div className="portal-profile-form-field">
               <label htmlFor="profile-region">Region</label>
-              <input
+              <select
                 id="profile-region"
-                className="form-control"
-                autoComplete="address-level1"
+                className="form-select"
                 required
                 value={profile.region}
                 onChange={(event) => updateField("region", event.target.value)}
-              />
+              >
+                <option value="">Select your region</option>
+                {regions.map((region) => (
+                  <option key={region} value={region}>
+                    {region}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="portal-profile-form-field is-wide">
               <label htmlFor="profile-address">Residential address</label>
@@ -181,11 +229,11 @@ const Profile: React.FC = () => {
               {customerId
                 ? "Your changes will be saved to your account."
                 : (
-                    <>
-                      <Info size={15} aria-hidden="true" />
-                      Saving is unavailable until your login provides a customer ID.
-                    </>
-                  )}
+                  <>
+                    <Info size={15} aria-hidden="true" />
+                    Saving is unavailable until your login provides a customer ID.
+                  </>
+                )}
             </p>
             <button
               type="submit"
