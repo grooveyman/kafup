@@ -12,7 +12,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useApiMutation, useApiQuery } from "../../hooks/useApi";
-import { useAuth } from "../../context/AuthContext";
 import { useLoginModal } from "../../context/LoginModalContext";
 import { regions } from "../../constants/regions";
 import "./OrderDetails.css";
@@ -36,7 +35,6 @@ type ProfileDetailsResponse = {
 
 const Profile: React.FC = () => {
   const { authUser } = useLoginModal();
-  const { customerId } = useAuth();
 
   const { data } = useApiQuery<ProfileDetailsResponse>(
     ["profile", authUser],
@@ -70,7 +68,7 @@ const Profile: React.FC = () => {
   }, [data]);
 
   const updateProfile = useApiMutation<{ message?: string } | null>(
-    customerId ? `/customer/${encodeURIComponent(customerId)}` : "/customer",
+    authUser ? `/customer/${encodeURIComponent(authUser)}` : "/customer",
     "PATCH",
     {
       onSuccess: (response) => {
@@ -90,7 +88,7 @@ const Profile: React.FC = () => {
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!customerId) {
+    if (!authUser) {
       toast.error("Your account ID is not available yet.");
       return;
     }
@@ -226,7 +224,7 @@ const Profile: React.FC = () => {
           </div>
           <div className="portal-profile-form-footer">
             <p className="portal-profile-save-note" role="status">
-              {customerId
+              {authUser
                 ? "Your changes will be saved to your account."
                 : (
                   <>
@@ -238,7 +236,7 @@ const Profile: React.FC = () => {
             <button
               type="submit"
               className="btn btn-dark d-inline-flex align-items-center gap-2"
-              disabled={!customerId || updateProfile.isPending}
+              disabled={!authUser || updateProfile.isPending}
             >
               <Save size={16} aria-hidden="true" />
               {updateProfile.isPending ? "Saving..." : "Save changes"}
