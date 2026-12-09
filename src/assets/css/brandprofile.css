@@ -48,7 +48,7 @@
 }
 
 .topthree-title span,
-p {
+.topthree-title p {
     color: gray;
     font-size: small;
     margin: 0 !important;
@@ -249,4 +249,9 @@ p {
 .top-desc p{
     font-size: normal;
     max-width: 55vw;
+    color: #ccc;
+}
+
+.top-desc p a {
+    color: inherit;
 }

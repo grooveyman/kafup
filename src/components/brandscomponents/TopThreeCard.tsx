@@ -16,6 +16,14 @@ interface TopThreeProps {
 }
 
 export const TopThreeCard: React.FC<TopThreeProps> = ({ name, image, rank, pts, badges, meta }) => {
+    const rankClass = rank === 1
+        ? "rank-1st"
+        : rank === 2
+          ? "rank-2nd"
+          : rank === 3
+            ? "rank-3rd"
+            : "";
+
     return (
         <>
             <div className={`topthree-card ${rank !== 1? 'mt-4':''}`}>
@@ -53,7 +61,7 @@ export const TopThreeCard: React.FC<TopThreeProps> = ({ name, image, rank, pts, 
                         <p>since 8th Aug, 2026</p>
                     </div>
                 </div>
-                <div className={`rank-circle ${rank === 1? 'rank-1st':(rank === 2? 'rank-2nd':'rank-3rd')}`}>
+                <div className={`rank-circle ${rankClass}`}>
                     {rank}
                 </div>
             </div>

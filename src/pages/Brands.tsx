@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import "../assets/css/designers.css";
+import "../assets/css/brandprofile.css";
 import Breadcrumb from "../components/Breadcrumb";
 import SearchField from "../components/SearchField";
 import { TopThreeCard } from "../components/brandscomponents/TopThreeCard";
@@ -18,7 +19,8 @@ interface BrandsResponseData {
   id: string;
   name: string;
   image: string;
-  meta: { likes: number; follows: number; collections: number; designs: number; views: number; sold: number, rank: number };
+  meta: { likes: number; follows: number; collections: number; designs: number; views: number; sold: number, rank?: number | string };
+  rank?: number | string;
   points: number | null;
 
   badges?: ({ name: string } | string)[] | null;
@@ -33,6 +35,11 @@ interface BrandsResponse {
 const getPointsValue = (points: BrandsResponseData["points"]): number =>
   typeof points === "number" ? points : points ?? 0;
 
+const getRankValue = (brand: BrandsResponseData): number | undefined => {
+  const rank = Number(brand.rank ?? brand.meta.rank);
+  return Number.isInteger(rank) && rank > 0 ? rank : undefined;
+};
+
 const Brands: React.FC = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -46,17 +53,27 @@ const Brands: React.FC = () => {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
   const rankedData =
-    newdata?.results
-      ?.filter(
+    (newdata?.results ?? [])
+      .map((item, index) => ({
+        ...item,
+        displayRank: getRankValue(item) ?? offset + index + 1,
+      }))
+      .filter(
         (item) =>
           item.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
       )
-      ?.sort(
+      .sort(
         (a, b) =>
-          (a.meta.rank ?? 0) - (b.meta.rank ?? 0)
-      ) ?? [];
+          a.displayRank - b.displayRank
+      );
       
-  const topThreeBrands = rankedData.slice(0, 3);
+  const topThreeBrands = [1, 2, 3].flatMap((rank) => {
+    const brand = rankedData.find((item) => item.displayRank === rank);
+    return brand ? [brand] : [];
+  });
+  const otherDesigners = rankedData.filter(
+    (brand) => brand.displayRank >= 4
+  );
 
   const totalPages = Math.ceil(
     (newdata?.total ?? 0) / itemsPerPage
@@ -85,7 +102,7 @@ const Brands: React.FC = () => {
             </div>
             <div className="top-desc">
               <h3 className="">Top Designers</h3>
-              <p>Designers are ranked based on their hardwork, dedication and resilience on Kafup. They gather points on many different criteria to boost their rank. \n Ranking is done weekly on accumulated points garnered by the designers. <a href="">See more</a> for our ranking criteria</p>
+              <p>Designers are ranked based on their hardwork, dedication and resilience on Kafup. They gather points on many different criteria to boost their rank. Ranking is done weekly on accumulated points garnered by the designers. <a href="">See more</a> for our ranking criteria</p>
             </div>
           </div>
 
@@ -97,13 +114,14 @@ const Brands: React.FC = () => {
               <EmptyPage title="No Top Designers Yet" message="Check back later to see who tops the charts!" />
             ) : (
               <div className="row d-flex justify-content-center flex-md-row flex-column gap-md-0 gap-4">
-              {topThreeBrands.map((item, index) => {
-                // Order for desktop: Rank 2 (index 1) -> order 1, Rank 1 (index 0) -> order 2, Rank 3 (index 2) -> order 3
-                // Order for mobile: Rank 1 -> order 1, Rank 2 -> order 2, Rank 3 -> order 3
-                let orderClass = "";
-                if (index === 0) orderClass = "order-1 order-md-2";
-                else if (index === 1) orderClass = "order-2 order-md-1";
-                else if (index === 2) orderClass = "order-3 order-md-3";
+              {topThreeBrands.map((item) => {
+                // Keep ranks 1–3 in podium order on mobile, with rank 1 centered on desktop.
+                const orderClass =
+                  item.displayRank === 1
+                    ? "order-1 order-md-2"
+                    : item.displayRank === 2
+                      ? "order-2 order-md-1"
+                      : "order-3 order-md-3";
 
                 return (
                   <div className={`col-md-4 ${orderClass}`} key={item.id}>
@@ -112,7 +130,7 @@ const Brands: React.FC = () => {
                       meta={item.meta} 
                       badges={Array.isArray(item.badges) ? item.badges.map((badge) => typeof badge === "string" ? badge : badge.name) : []} 
                       pts={getPointsValue(item.points)} 
-                      rank={item.meta.rank} 
+                      rank={item.displayRank}
                       image={item.image || `${import.meta.env.BASE_URL}assets/images/software dev.png`} 
                     />
                   </div>
@@ -127,17 +145,18 @@ const Brands: React.FC = () => {
       {/* Remaining designers */}
       <div className="container">
         <div className="mt-5">
-          {rankedData.length === 0 && !isLoading ? (
-            <EmptyPage title="No Rankings Available" message="There are currently no designers with ranking points." />
+          {otherDesigners.length === 0 && !isLoading ? (
+            <EmptyPage title="No Other Designers Yet" message="The top-ranked designers are featured above." />
           ) : (
-            <DataTable headings={["Rank", "Designer", "Sold", "Designs", "Badge", "Collections", "Points", "Actions"]} data={rankedData} renderRow={(item) => {
+            <DataTable headings={["Rank", "Designer", "Sold", "Designs", "Badge", "Collections", "Points", "Actions"]} data={otherDesigners} renderRow={(item) => {
+              const rank = item.displayRank;
               return (
                 <tr>
-                  <td>{item.meta.rank}</td>
+                  <td>{rank}</td>
                   <td>
                     <div className="d-flex justify-content-start gap-2 brandslist">
                       <div className="d-flex align-items-center">
-                        {item.meta.rank === 1 ? (<Award fill="gold" stroke="white" size={30} />) : (item.meta.rank === 2 ? (<Award fill="silver" stroke="white" size={30} />) : (item.meta.rank === 3 ? (<Award fill="#CD7F32" stroke="white" size={30} />) : ("")))}
+                        {rank === 1 ? (<Award fill="gold" stroke="white" size={30} />) : (rank === 2 ? (<Award fill="silver" stroke="white" size={30} />) : (rank === 3 ? (<Award fill="#CD7F32" stroke="white" size={30} />) : ("")))}
                       </div>
                       <img src={`${item.image ?? import.meta.env.BASE_URL + 'assets/images/software dev.png'}`} className="" />
                       <p className="d-flex align-items-center"> {item.name}</p>
