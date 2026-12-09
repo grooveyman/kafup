@@ -14,7 +14,7 @@ import Success from "../pages/Success";
 import Explore from "../pages/Explore";
 import Collections from "../pages/Collections";
 import Profile from "../pages/Profile";
-import Collection from "../pages/DesignerProfile.tsx";
+import Collection from "../pages/profile/DesignerProfile";
 import Brands from "../pages/Brands";
 import Register from "../pages/Register";
 import ProtectedRoute from "../components/ProtectedRoute";

@@ -42,7 +42,6 @@ const Brands: React.FC = () => {
   const offset = (currentPage - 1) * itemsPerPage;
   //get brands
   const { isLoading, data: newdata } = useApiQuery<BrandsResponse>(['brands', String(offset)], `/brands?limit=${itemsPerPage}&offset=${offset}`);
-  console.log(!isLoading ? newdata : "");
   
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
